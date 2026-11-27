@@ -182,3 +182,30 @@ def select_analysis_area(selected, area_type):
     else:
         region = None
     return selected.loc[selected["area_number"].eq(number)].copy(), number, region
+
+
+@st.cache_data(max_entries=18)
+def archived_transfers(connection, year):
+    """Read the same checked part 2 API records if MongoDB is unavailable."""
+    from pathlib import Path
+    from entsoe_loader import parse_physical_flows
+
+    norway, other = connection.split(" / ")
+    start = pd.Timestamp(f"{year}-01-01", tz="UTC")
+    end = pd.Timestamp(f"{year + 1}-01-01", tz="UTC")
+    folder = Path(__file__).parent / "data" / "entsoe"
+    frames = []
+    for direction, source, target in [("Export", norway, other), ("Import", other, norway)]:
+        path = folder / f"api_{source.lower()}_{target.lower()}_{year}.xml"
+        frame = parse_physical_flows(path.read_bytes(), source, target, start, end)
+        frames.append(frame.assign(direction=direction))
+    return pd.concat(frames, ignore_index=True)
+
+
+def forecast_horizon():
+    """Keep the same horizon when moving between the map and the forecast."""
+    horizon = st.sidebar.slider("Forecast horizon (weeks)", 1, 26,
+                                st.session_state.get("chosen_horizon", 12), key="horizon_control",
+                                on_change=_save_control, args=("horizon_control", "chosen_horizon"))
+    st.session_state["chosen_horizon"] = horizon
+    return horizon

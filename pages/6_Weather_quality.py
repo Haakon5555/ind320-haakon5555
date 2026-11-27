@@ -1,5 +1,5 @@
 """Download regional ERA5 data and inspect precipitation SPC and temperature LOF."""
-import matplotlib.dates as mdates
+import plotly.express as px
 import pandas as pd
 import requests
 import streamlit as st
@@ -68,32 +68,44 @@ if not hourly.index.equals(expected) or hourly.isna().any().any():
     st.error("The saved weather data are incomplete. Check the NPZ file and its source responses.")
     st.stop()
 view_start, view_end = start.tz_localize("UTC"), end.tz_localize("UTC")
-spc_tab, lof_tab = st.tabs(["Precipitation / SPC", "Temperature / LOF"])
+spc_tab, lof_tab = st.tabs(["SATV / SPC", "LOF"])
 with spc_tab:
     a, b = st.columns(2)
     cutoff = a.number_input("DCT cutoff period (days)", min_value=0.25, max_value=366.0, value=30.0, step=1.0)
     deviations = b.number_input("Robust standard deviations", min_value=0.1, max_value=10.0, value=3.0, step=0.5)
-    figure, summary, result = precipitation_spc(hourly["precipitation"], cutoff, deviations, f"{region}, {year}: precipitation")
-    figure.axes[0].set_xlim(mdates.date2num(view_start), mdates.date2num(view_end))
-    st.pyplot(figure)
+    name = st.selectbox("SPC weather property", ["Temperature", "Precipitation"])
+    summary, result = precipitation_spc(hourly[{"Temperature":"temperature_2m", "Precipitation":"precipitation"}[name]], cutoff, deviations, values_only=True)
     visible = result.loc[view_start:view_end]
+    unit = "°C" if name == "Temperature" else "mm/h"
+    fig = px.line(visible, y=["value", "lower_limit", "upper_limit"], labels={"value": f"{name} ({unit})", "time": "Time (UTC)"})
+    flags = visible.loc[visible.outlier]
+    fig.add_scatter(x=flags.index, y=flags.value, mode="markers", name="Flagged",
+                    marker=dict(color="#a33a4e", size=5))
+    st.plotly_chart(fig, key="outlier_chart")
+
     a, b, c = st.columns(3)
     a.metric("Flagged hours in view", f"{visible.outlier.sum():,}")
     b.metric("Flagged hours in full year", f"{summary['outlier_hours']:,}")
-    c.metric("Full-year robust sigma", f"{summary['robust_sigma_mm']:.3f} mm")
+    c.metric("Full-year robust sigma", f"{summary['robust_sigma_mm']:.3f} {unit}")
     st.caption("Limits use the median and scaled MAD of the DCT high-pass residual. Flags identify unusual values, not proven errors. Rainfall is skewed, so 3 sigma has no fixed false-alarm probability here.")
     st.dataframe(visible.loc[visible.outlier], width="stretch")
 with lof_tab:
     a, b = st.columns(2)
     proportion = a.slider("Outlier proportion (%)", min_value=0.1, max_value=10.0, value=1.0, step=0.1)
     neighbors = b.number_input("Neighbours", min_value=2, max_value=200, value=20, step=1)
-    figure, summary, result = temperature_lof(hourly["temperature_2m"], proportion / 100, int(neighbors), f"{region}, {year}: temperature")
-    figure.axes[0].set_xlim(mdates.date2num(view_start), mdates.date2num(view_end))
-    st.pyplot(figure)
+    name = st.selectbox("LOF weather property", ["Temperature", "Precipitation"])
+    summary, result = temperature_lof(hourly[{"Temperature":"temperature_2m", "Precipitation":"precipitation"}[name]], proportion / 100, int(neighbors), values_only=True)
     visible = result.loc[view_start:view_end]
+    unit = "°C" if name == "Temperature" else "mm/h"
+    fig = px.line(visible, y=["value"], labels={"value": f"{name} ({unit})", "time": "Time (UTC)"})
+    flags = visible.loc[visible.anomaly]
+    fig.add_scatter(x=flags.index, y=flags.value, mode="markers", name="Flagged",
+                    marker=dict(color="#a33a4e", size=5))
+    st.plotly_chart(fig, key="anomaly_chart")
+
     a, b = st.columns(2)
     a.metric("Anomalies in view", f"{visible.anomaly.sum():,}")
     b.metric("Anomalies in full year", f"{summary['anomaly_hours']:,}")
-    st.caption("LOF compares standardised temperature and one-hour temperature change. The first hour is not scored. The chosen proportion controls the threshold and is not an estimated error rate.")
+    st.caption("LOF compares the standardised reading and its one-hour change. The first hour is not scored. The chosen proportion controls the threshold and is not an estimated error rate.")
     st.dataframe(visible.loc[visible.anomaly].sort_values("lof_score", ascending=False), width="stretch")
 st.markdown("Weather: [Open-Meteo](https://open-meteo.com/en/docs/historical-weather-api), ERA5 / Copernicus Climate Change Service. Hourly timestamps use UTC. No flagged observations are removed.")

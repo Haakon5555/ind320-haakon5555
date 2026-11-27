@@ -4,7 +4,7 @@ import streamlit as st
 
 st.set_page_config(page_title="IND320 - About", layout="wide")
 st.title("About this project")
-st.write("IND320 Data to Decision, autumn 2026. Project work, parts 1–3.")
+st.write("IND320 Data to Decision, autumn 2026. Project work, parts 1 to 4.")
 st.write(
     "The app shows weekly data about Norwegian water reservoirs: "
     "filling level, capacity, stored energy and weekly change. "
@@ -51,3 +51,5 @@ st.write(
     "describe weekly reservoir filling. Flagged values are kept for inspection."
 )
 st.caption("Part 3 was developed with AI assistance. The notebook documents the methods, checks and limitations.")
+
+st.markdown("Part 4 adds a clickable area map, weather correlations and weekly River forecasts. Daily currency mid rates come from [Norges Bank](https://www.norges-bank.no/en/topics/statistics/exchange_rates/). The forecast page explains how future input values are handled.")

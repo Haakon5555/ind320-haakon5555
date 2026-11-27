@@ -10,3 +10,8 @@ numpy>=2.0,<3
 scipy>=1.16.1,<2
 scikit-learn>=1.8,<2
 statsmodels==0.15.0
+
+# Weekly online forecasting, interactive plots and selectable map layers.
+river==0.23.0
+plotly==7.1.0
+pydeck>=0.9,<1

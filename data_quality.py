@@ -155,7 +155,7 @@ def _date_axis(axis):
     axis.xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
     axis.grid(alpha=0.2)
 
-def precipitation_spc(series, cutoff_days=30.0, deviations=3.0, title="NO3 precipitation"):
+def precipitation_spc(series, cutoff_days=30.0, deviations=3.0, title="NO3 precipitation", *, values_only=False):
     """DCT high-pass residuals define robust limits on the original rainfall scale."""
     series = _regular_series(series, "1h", 48)
     if cutoff_days <= 2 / 24 or deviations <= 0:
@@ -184,6 +184,8 @@ def precipitation_spc(series, cutoff_days=30.0, deviations=3.0, title="NO3 preci
         "cutoff_days": cutoff_days, "deviations": deviations,
         "maximum_hourly_precipitation_mm": values.max(),
     }
+    if values_only:
+        return summary, result.rename(columns={"precipitation": "value"})
     # Plot the original rainfall, limits and flags, without plotting the residual.
     fig = Figure(figsize=(11, 4))
     ax = fig.subplots()
@@ -199,7 +201,7 @@ def precipitation_spc(series, cutoff_days=30.0, deviations=3.0, title="NO3 preci
 
 
 
-def temperature_lof(series, contamination=0.01, neighbors=20, title="NO3 temperature"):
+def temperature_lof(series, contamination=0.01, neighbors=20, title="NO3 temperature", *, values_only=False):
     """Flag unusual combinations of temperature and one-hour temperature change."""
     series = _regular_series(series, "1h", 48)
     if not 0 < contamination <= 0.5 or not 2 <= neighbors < len(series) - 1:
@@ -222,6 +224,8 @@ def temperature_lof(series, contamination=0.01, neighbors=20, title="NO3 tempera
         "contamination": contamination, "neighbors": neighbors,
         "score_threshold": -model.offset_,
     }
+    if values_only:
+        return summary, result.rename(columns={"temperature": "value"})
     # Show flags on the original temperature curve, not on the standardised features.
     fig = Figure(figsize=(11, 4))
     ax = fig.subplots()
@@ -235,7 +239,7 @@ def temperature_lof(series, contamination=0.01, neighbors=20, title="NO3 tempera
 
 
 
-def reservoir_stl(series, seasonal=7, trend=105, robust=True, title="NO3 reservoir filling"):
+def reservoir_stl(series, seasonal=7, trend=105, robust=True, title="NO3 reservoir filling", *, values_only=False):
     """Decompose regularly spaced weekly filling percentages with a 52-week period."""
     series = _regular_series(series, "7d", 104)
     if seasonal < 7 or seasonal % 2 != 1 or trend <= 52 or trend % 2 != 1:
@@ -245,6 +249,8 @@ def reservoir_stl(series, seasonal=7, trend=105, robust=True, title="NO3 reservo
     # Keep all components aligned with the input dates for plotting and reconstruction.
     components = pd.DataFrame({"observed": series, "trend": fitted.trend,
                                "seasonal": fitted.seasonal, "residual": fitted.resid})
+    if values_only:
+        return components
     fig = Figure(figsize=(11, 8))
     axes = fig.subplots(4, 1, sharex=True)
     # Levels use percent. Seasonal and residual deviations use percentage points.
@@ -260,7 +266,7 @@ def reservoir_stl(series, seasonal=7, trend=105, robust=True, title="NO3 reservo
 
 
 
-def reservoir_spectrogram(series, window=104, overlap=78, title="NO3 filling spectrogram"):
+def reservoir_spectrogram(series, window=104, overlap=78, title="NO3 filling spectrogram", *, values_only=False):
     """STFT of the same weekly series, using complete windows without zero padding."""
     series = _regular_series(series, "7d", 104)
     if not 8 <= window <= len(series) or not 0 <= overlap < window:
@@ -276,6 +282,8 @@ def reservoir_spectrogram(series, window=104, overlap=78, title="NO3 filling spe
     dates = series.index[0] + pd.to_timedelta(times * 365.2425, unit="D")
     # Plot coefficient magnitudes rather than complex values or squared power.
     magnitude = np.abs(spectrum)
+    if values_only:
+        return dates, frequencies, magnitude
     fig = Figure(figsize=(11, 6))
     axes = fig.subplots(2, 1, sharex=True)
     axes[0].plot(series.index, series, color="#397FA3", linewidth=0.9)

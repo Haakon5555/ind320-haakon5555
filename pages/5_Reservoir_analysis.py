@@ -1,4 +1,5 @@
 """STL and spectrogram of the same selected weekly reservoir filling series."""
+import plotly.express as px
 import pandas as pd
 import streamlit as st
 
@@ -32,8 +33,12 @@ with stl_tab:
     trend = b.number_input("Trend smoother (weeks)", min_value=53, max_value=521, value=105, step=2)
     robust = c.checkbox("Robust fitting", value=True)
     try:
-        figure, components = reservoir_stl(filling, int(seasonal), int(trend), robust, f"{label} reservoir filling")
-        st.pyplot(figure)
+        components = reservoir_stl(filling, int(seasonal), int(trend), robust, values_only=True)
+        long = components.rename_axis("Date").reset_index().melt("Date", var_name="Component")
+        fig = px.line(long, x="Date", y="value", facet_row="Component",
+                      labels={"value": "Filling / component (pp)"}, height=680)
+        fig.update_yaxes(matches=None)
+        st.plotly_chart(fig)
         st.caption(
             "Observed filling = trend + seasonal component + residual. The annual period is approximated by 52 weeks. "
             "Robust fitting downweights large residuals. Components near the ends of the series are less stable."
@@ -47,10 +52,15 @@ with spectrum_tab:
     window = a.number_input("Window length (weeks)", min_value=8, max_value=len(filling), value=min(104, len(filling)), step=1)
     overlap = b.number_input("Window overlap (weeks)", min_value=0, max_value=int(window)-1, value=min(78, int(window)-1), step=1)
     try:
-        figure, summary = reservoir_spectrogram(filling, int(window), int(overlap), f"{label} filling spectrogram")
-        st.pyplot(figure)
+        dates, freq, magnitude = reservoir_spectrogram(filling, int(window), int(overlap), values_only=True)
+        keep = freq <= 4
+        fig = px.imshow(magnitude[keep], x=dates, y=freq[keep], aspect="auto", origin="lower",
+                        labels={"x": "Window centre", "y": "Cycles/year", "color": "Magnitude (pp)"})
+        fig.add_hline(y=1, line_dash="dash", line_color="white")
+        st.plotly_chart(px.line(filling.rename("Filling (%)")))
+        st.plotly_chart(fig)
         st.caption(
-            f"Frequency resolution: {summary['frequency_resolution_cycles_per_year']:.3f} cycles/year. "
+            f"Frequency resolution: {freq[1] - freq[0]:.3f} cycles/year. "
             "The dashed line marks annual variation. Colour is STFT magnitude in percentage points. "
             "Only complete windows are used, so the spectrogram does not cover the series endpoints."
         )
