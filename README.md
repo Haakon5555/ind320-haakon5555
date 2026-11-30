@@ -1,6 +1,6 @@
 # IND320 · Norwegian reservoirs
 
-A Streamlit dashboard for weekly NVE reservoir filling, regional weather, electricity transfers and forecasts. The four project notebooks are in `notebooks/`. The recordings for parts 1 to 3 are in `video/`.
+A Streamlit dashboard for weekly NVE reservoir filling, regional weather, electricity transfers and forecasts. The four project notebooks are in `notebooks/`. Recordings for all four parts are in the [video folder](video/).
 
 Run the app from this directory in the project’s Python environment:
 
